@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AI Chat</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 h-screen flex">
+
+<!-- SIDEBAR -->
+
+<div class="w-64 bg-white border-r flex flex-col">
+
+<button onclick="newChat()" class="m-3 bg-green-500 text-white p-2 rounded">
++ New Chat
+</button>
+
+<div id="history" class="flex-1 overflow-y-auto"></div>
+
+<button onclick="openSettings()" class="m-3 bg-blue-500 text-white p-2 rounded">
+Settings
+</button>
+
+</div>
+
+<!-- MAIN CHAT -->
+
+<div class="flex-1 flex flex-col">
+
+<div class="p-4 border-b text-lg font-bold bg-white">
+AI Chat
+</div>
+
+<div id="chat" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+<div class="p-4 flex gap-2 bg-white border-t">
+
+<input id="message"
+class="flex-1 p-2 border rounded"
+placeholder="Send message">
+
+<button onclick="sendMessage()" class="bg-green-500 text-white px-4 rounded">
+Send
+</button>
+
+</div>
+
+</div>
+
+
+<!-- SETTINGS -->
+
+<div id="settings"
+class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center">
+
+<div class="bg-white p-6 rounded w-96">
+
+<h2 class="text-lg font-bold mb-3">Settings</h2>
+
+<input id="apikey"
+placeholder="OpenRouter API Key"
+class="w-full border p-2 mb-2">
+
+<input id="model"
+placeholder="Model (example: openai/gpt-3.5-turbo)"
+class="w-full border p-2 mb-3">
+
+<button onclick="saveSettings()" class="bg-blue-500 text-white px-3 py-1 rounded">
+Save
+</button>
+
+<button onclick="closeSettings()" class="bg-gray-400 px-3 py-1 rounded">
+Close
+</button>
+
+</div>
+</div>
+
+
+<script>
+
+let chats=JSON.parse(localStorage.getItem("chats")||"[]")
+let currentChat=null
+
+function renderHistory(){
+
+let box=document.getElementById("history")
+box.innerHTML=""
+
+chats.forEach((chat,i)=>{
+
+let div=document.createElement("div")
+
+div.className="p-3 border-b cursor-pointer hover:bg-gray-100"
+
+div.innerText=chat.title
+
+div.onclick=()=>loadChat(i)
+
+box.appendChild(div)
+
+})
+
+}
+
+function newChat(){
+
+currentChat={
+title:"New Chat",
+messages:[
+{role:"assistant",content:"Hello User 👋 How can I help you today?"}
+]
+}
+
+chats.push(currentChat)
+
+saveChats()
+
+renderHistory()
+
+loadChat(chats.length-1)
+
+}
+
+function loadChat(i){
+
+currentChat=chats[i]
+
+let chat=document.getElementById("chat")
+
+chat.innerHTML=""
+
+currentChat.messages.forEach(m=>addMessage(m.role,m.content))
+
+}
+
+function addMessage(role,text){
+
+let div=document.createElement("div")
+
+if(role=="user"){
+
+div.className="text-right"
+
+div.innerHTML=`<span class="bg-blue-500 text-white px-3 py-2 rounded">${text}</span>`
+
+}
+
+else{
+
+div.className="text-left"
+
+div.innerHTML=`<span class="bg-gray-200 px-3 py-2 rounded">${text}</span>`
+
+}
+
+document.getElementById("chat").appendChild(div)
+
+}
+
+async function sendMessage(){
+
+let input=document.getElementById("message")
+
+let text=input.value
+
+if(!text)return
+
+addMessage("user",text)
+
+currentChat.messages.push({
+role:"user",
+content:text
+})
+
+input.value=""
+
+addMessage("assistant","Typing...")
+
+let apiKey=localStorage.getItem("apiKey")
+
+let model=localStorage.getItem("model")
+
+try{
+
+let res=await fetch(
+"https://openrouter.ai/api/v1/chat/completions",
+{
+method:"POST",
+
+headers:{
+"Authorization":"Bearer "+apiKey,
+"Content-Type":"application/json"
+},
+
+body:JSON.stringify({
+
+model:model,
+
+messages:currentChat.messages
+
+})
+
+})
+
+let data=await res.json()
+
+document.getElementById("chat").lastChild.remove()
+
+let reply=data.choices[0].message.content
+
+addMessage("assistant",reply)
+
+currentChat.messages.push({
+role:"assistant",
+content:reply
+})
+
+saveChats()
+
+}catch(e){
+
+document.getElementById("chat").lastChild.remove()
+
+addMessage("assistant","API Error")
+
+}
+
+}
+
+function saveChats(){
+
+localStorage.setItem("chats",JSON.stringify(chats))
+
+}
+
+function openSettings(){
+
+document.getElementById("settings").classList.remove("hidden")
+
+}
+
+function closeSettings(){
+
+document.getElementById("settings").classList.add("hidden")
+
+}
+
+function saveSettings(){
+
+let key=document.getElementById("apikey").value
+
+let model=document.getElementById("model").value
+
+localStorage.setItem("apiKey",key)
+
+localStorage.setItem("model",model)
+
+closeSettings()
+
+}
+
+if(chats.length===0){
+newChat()
+}else{
+renderHistory()
+loadChat(0)
+}
+
+</script>
+
+</body>
+</html>
